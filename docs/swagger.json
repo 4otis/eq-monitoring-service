@@ -1,0 +1,133 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "description": "парсер .tsv, составления отчетов, REST (единственный endpoint с пагинацией для получ. данных по unit_guid)",
+        "title": "eq-parsing-service",
+        "contact": {},
+        "version": "1.0"
+    },
+    "host": "localhost:8081",
+    "basePath": "/",
+    "paths": {
+        "/api/v1/equipment": {
+            "get": {
+                "description": "Возвращает постраничный список оборудования",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "equipment"
+                ],
+                "summary": "Получение оборудования с пагинацией",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Номер страницы (начиная с 1)",
+                        "name": "page",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Количество элементов на странице",
+                        "name": "limit",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_4otis_eq-parsing-service_internal_dto.EquipmentsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid page param\"  // или \"invalid limit param",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "equipment not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "failed to get equipment with pagination",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "github_com_4otis_eq-parsing-service_internal_dto.Equipment": {
+            "type": "object",
+            "properties": {
+                "addr": {
+                    "type": "string"
+                },
+                "area": {
+                    "type": "string"
+                },
+                "bit": {
+                    "type": "integer"
+                },
+                "block": {
+                    "type": "string"
+                },
+                "class": {
+                    "type": "string"
+                },
+                "context": {
+                    "type": "string"
+                },
+                "inv_id": {
+                    "type": "string"
+                },
+                "invert_bit": {
+                    "type": "boolean"
+                },
+                "level": {
+                    "type": "integer"
+                },
+                "mqtt": {
+                    "type": "string"
+                },
+                "msg_id": {
+                    "type": "string"
+                },
+                "n": {
+                    "type": "integer"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "unit_guid": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_4otis_eq-parsing-service_internal_dto.EquipmentsResponse": {
+            "type": "object",
+            "properties": {
+                "equipments": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_4otis_eq-parsing-service_internal_dto.Equipment"
+                    }
+                }
+            }
+        }
+    }
+}

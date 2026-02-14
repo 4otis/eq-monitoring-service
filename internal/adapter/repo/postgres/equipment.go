@@ -1,0 +1,191 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/4otis/eq-parsing-service/internal/entity"
+	"github.com/4otis/eq-parsing-service/internal/port/repo"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var _ repo.EquipmentRepo = (*EquipmentRepo)(nil)
+
+type EquipmentRepo struct {
+	pool *pgxpool.Pool
+}
+
+func NewEquipmentRepo(pool *pgxpool.Pool) *EquipmentRepo {
+	return &EquipmentRepo{
+		pool: pool,
+	}
+}
+
+func (r *EquipmentRepo) Create(ctx context.Context, eq entity.EquipmentRecord) error {
+	query := `
+        INSERT INTO equipments (
+            n, mqtt, invid, unit_guid, msg_id,
+            text, class, "context", level, area,
+			addr, block, type, bit, invert_bit
+        ) VALUES (
+            $1, $2, $3, $4, $5,
+            $6, $7, $8, $9, $10,
+            $11, $12, $13, $14, $15
+        );
+    `
+
+	_, err := r.pool.Exec(ctx, query,
+		eq.N,
+		eq.MQTT,
+		eq.InvID,
+		eq.UnitGUID,
+		eq.MsgID,
+
+		eq.Text,
+		eq.Class,
+		eq.Context,
+		eq.Level,
+		eq.Area,
+
+		eq.Addr,
+		eq.Block,
+		eq.Type,
+		eq.Bit,
+		eq.InvertBit,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to insert data into equipments: %w", err)
+	}
+
+	return nil
+}
+
+func (r *EquipmentRepo) ReadByGUID(ctx context.Context, guid string) ([]*entity.EquipmentRecord, error) {
+	equipment := make([]*entity.EquipmentRecord, 0)
+
+	query := `
+	SELECT 	
+		id, n, mqtt, invid, unit_guid ,
+		msg_id, text, "context", class, level,
+		area, addr, block, type, bit, invert_bit
+	FROM equipments
+	WHERE unit_guid=$1;
+	`
+
+	rows, err := r.pool.Query(ctx, query, guid)
+	if err != nil {
+		return nil, fmt.Errorf("failed to select equipment (by guid: %v): %w", guid, err)
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		e := &entity.EquipmentRecord{}
+		err := rows.Scan(
+			&e.ID,
+			&e.N,
+			&e.MQTT,
+			&e.InvID,
+			&e.UnitGUID,
+			&e.MsgID,
+			&e.Text,
+			&e.Context,
+			&e.Class,
+			&e.Level,
+			&e.Area,
+			&e.Addr,
+			&e.Block,
+			&e.Type,
+			&e.Bit,
+			&e.InvertBit,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan equipment from rows: %w", err)
+		}
+		equipment = append(equipment, e)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("error while iterating equipment rows: %w", err)
+	}
+
+	if len(equipment) == 0 {
+		return nil, entity.ErrEquipmentNotFound
+	}
+
+	return equipment, nil
+}
+
+func (r *EquipmentRepo) ReadWithPagination(ctx context.Context, page, limit int) ([]*entity.EquipmentRecord, int, error) {
+	query := `
+	SELECT COUNT(*)
+	FROM equipments;
+	`
+	totalEquipments := 0
+
+	err := r.pool.QueryRow(ctx, query).Scan(&totalEquipments)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to count equipments: %w", err)
+	}
+
+	equipments := make([]*entity.EquipmentRecord, 0, limit)
+
+	if totalEquipments == 0 {
+		return equipments, totalEquipments, entity.ErrEquipmentNotFound
+	}
+
+	query = `
+	SELECT 
+		id, n, mqtt, invid, e.unit_guid ,
+		msg_id, text, "context", class, level,
+		area, addr, block, type, bit, invert_bit
+	FROM equipments e
+	JOIN (
+		SELECT DISTINCT unit_guid
+		FROM equipments
+		ORDER BY unit_guid DESC
+		LIMIT $1 OFFSET $2
+	) AS unit_group 
+	ON e.unit_guid=unit_group.unit_guid
+	ORDER BY e.unit_guid DESC;
+	`
+
+	offset := (page - 1) * limit
+	rows, err := r.pool.Query(ctx, query, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to query incident: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		e := &entity.EquipmentRecord{}
+		err := rows.Scan(
+			&e.ID,
+			&e.N,
+			&e.MQTT,
+			&e.InvID,
+			&e.UnitGUID,
+			&e.MsgID,
+			&e.Text,
+			&e.Context,
+			&e.Class,
+			&e.Level,
+			&e.Area,
+			&e.Addr,
+			&e.Block,
+			&e.Type,
+			&e.Bit,
+			&e.InvertBit,
+		)
+		if err != nil {
+			return nil, 0, fmt.Errorf("failed to scan equipment from rows: %w", err)
+		}
+		equipments = append(equipments, e)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("error while iterating equipment rows: %w", err)
+	}
+
+	return equipments, totalEquipments, nil
+}

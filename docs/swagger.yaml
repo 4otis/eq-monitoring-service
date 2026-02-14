@@ -1,0 +1,89 @@
+basePath: /
+definitions:
+  github_com_4otis_eq-parsing-service_internal_dto.Equipment:
+    properties:
+      addr:
+        type: string
+      area:
+        type: string
+      bit:
+        type: integer
+      block:
+        type: string
+      class:
+        type: string
+      context:
+        type: string
+      inv_id:
+        type: string
+      invert_bit:
+        type: boolean
+      level:
+        type: integer
+      mqtt:
+        type: string
+      msg_id:
+        type: string
+      "n":
+        type: integer
+      text:
+        type: string
+      type:
+        type: string
+      unit_guid:
+        type: string
+    type: object
+  github_com_4otis_eq-parsing-service_internal_dto.EquipmentsResponse:
+    properties:
+      equipments:
+        items:
+          $ref: '#/definitions/github_com_4otis_eq-parsing-service_internal_dto.Equipment'
+        type: array
+    type: object
+host: localhost:8081
+info:
+  contact: {}
+  description: парсер .tsv, составления отчетов, REST (единственный endpoint с пагинацией
+    для получ. данных по unit_guid)
+  title: eq-parsing-service
+  version: "1.0"
+paths:
+  /api/v1/equipment:
+    get:
+      consumes:
+      - application/json
+      description: Возвращает постраничный список оборудования
+      parameters:
+      - description: Номер страницы (начиная с 1)
+        in: query
+        name: page
+        required: true
+        type: integer
+      - description: Количество элементов на странице
+        in: query
+        name: limit
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_4otis_eq-parsing-service_internal_dto.EquipmentsResponse'
+        "400":
+          description: invalid page param"  // или "invalid limit param
+          schema:
+            type: string
+        "404":
+          description: equipment not found
+          schema:
+            type: string
+        "500":
+          description: failed to get equipment with pagination
+          schema:
+            type: string
+      summary: Получение оборудования с пагинацией
+      tags:
+      - equipment
+swagger: "2.0"
