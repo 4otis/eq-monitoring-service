@@ -16,7 +16,8 @@ CREATE TABLE equipments(
     block VARCHAR(255) NOT NULL,
     type VARCHAR(255) NOT NULL,
     bit INTEGER CHECK (bit >= 0) NOT NULL,
-    invert_bit BOOLEAN NOT NULL DEFAULT false
+    invert_bit BOOLEAN NOT NULL DEFAULT false,
+    UNIQUE(unit_guid, n)
 );
 
 CREATE INDEX idx_equipments_unit_guid ON equipments(unit_guid);

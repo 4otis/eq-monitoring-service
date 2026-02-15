@@ -60,6 +60,59 @@ func (r *EquipmentRepo) Create(ctx context.Context, eq entity.EquipmentRecord) e
 	return nil
 }
 
+func (r *EquipmentRepo) CreateOrUpdate(ctx context.Context, eq entity.EquipmentRecord) error {
+	query := `
+        INSERT INTO equipments (
+            n, mqtt, invid, unit_guid, msg_id,
+            text, class, "context", level, area,
+			addr, block, type, bit, invert_bit
+        ) VALUES (
+            $1, $2, $3, $4, $5,
+            $6, $7, $8, $9, $10,
+            $11, $12, $13, $14, $15
+        )
+		ON CONFLICT (unit_guid, n) DO UPDATE SET
+            mqtt = EXCLUDED.mqtt,
+            invid = EXCLUDED.invid,
+            msg_id = EXCLUDED.msg_id,
+            text = EXCLUDED.text,
+            class = EXCLUDED.class,
+            "context" = EXCLUDED."context",
+            level = EXCLUDED.level,
+            area = EXCLUDED.area,
+            addr = EXCLUDED.addr,
+            block = EXCLUDED.block,
+            type = EXCLUDED.type,
+            bit = EXCLUDED.bit,
+            invert_bit = EXCLUDED.invert_bit;
+    `
+
+	_, err := r.pool.Exec(ctx, query,
+		eq.N,
+		eq.MQTT,
+		eq.InvID,
+		eq.UnitGUID,
+		eq.MsgID,
+
+		eq.Text,
+		eq.Class,
+		eq.Context,
+		eq.Level,
+		eq.Area,
+
+		eq.Addr,
+		eq.Block,
+		eq.Type,
+		eq.Bit,
+		eq.InvertBit,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to insert data into equipments: %w", err)
+	}
+
+	return nil
+}
+
 func (r *EquipmentRepo) ReadByGUID(ctx context.Context, guid string) ([]*entity.EquipmentRecord, error) {
 	equipment := make([]*entity.EquipmentRecord, 0)
 
