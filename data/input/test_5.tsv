@@ -1,0 +1,7 @@
+n	mqtt	invid	unit_guid	msg_id	text	context	class	level	area	addr	block	type	bit	invert_bit
+1		2ae0e8be671f	01749246-95f6-57db-b7c3-2ae0e8be671f	cold91_VentSK_status	Вентилятор		working	100	LOCAL	cold91_status.VentSK_status			0	false
+2		157ccad61ee2	01749246-9617-585e-9e19-157ccad61ee2	cold28_Defrost_status	Разморозка		waiting	100	LOCAL	cold28_status.Defrost_status			0	false
+3		ed2b4da5e137	01749246-960c-5832-b2aa-ed2b4da5e137	cold48_ComprSK_status	Компрессор		working	100	LOCAL	cold48_status.ComprSK_status			0	false
+4		2ae0e8be671f	01749246-95f6-57db-b7c3-2ae0e8be671f	cold97_VentSK_status	Вентилятор		working	100	LOCAL	cold97_status.VentSK_status			0	false
+5		157ccad61ee2	01749246-9617-585e-9e19-157ccad61ee2	cold81_Temp_Al_HH	Высокая температура		alarm	100	LOCAL	cold81_status.Temp_Al_HH			0	false
+6		157ccad61ee2	01749246-9617-585e-9e19-157ccad61ee2	cold81_Temp_Al_HH	Высокая температура		alarm	100	LOCAL	cold81_status.Temp_Al_HH			0	false

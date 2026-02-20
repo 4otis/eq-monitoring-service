@@ -11,8 +11,8 @@ type Equipment struct {
 	UnitGUID  string `json:"unit_guid"`
 	MsgID     string `json:"msg_id"`
 	Text      string `json:"text"`
-	Class     string `json:"class"`
 	Context   string `json:"context"`
+	Class     string `json:"class"`
 	Level     int    `json:"level"`
 	Area      string `json:"area"`
 	Addr      string `json:"addr"`

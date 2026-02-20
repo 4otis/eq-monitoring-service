@@ -11,6 +11,7 @@ import (
 
 type EquipmentUseCase interface {
 	GetWithPagination(ctx context.Context, page, limit int) ([]*entity.EquipmentRecord, error)
+	CreateOrUpdateCollection(ctx context.Context, eq []entity.EquipmentRecord) error
 }
 
 type EquipmentUseCaseImpl struct {
@@ -40,4 +41,21 @@ func (uc *EquipmentUseCaseImpl) GetWithPagination(ctx context.Context, page, lim
 	)
 
 	return equipments, nil
+}
+
+func (uc *EquipmentUseCaseImpl) CreateOrUpdateCollection(ctx context.Context, eq []entity.EquipmentRecord) error {
+	uc.logger.Debug("createOrUpdateCollection",
+		zap.Any("equipment", eq),
+	)
+
+	err := uc.repo.BulkCreateOrUpdate(ctx, eq)
+	if err != nil {
+		uc.logger.Error("failed to do bulk createOrUpdate",
+			zap.Any("first 3 recs", eq),
+			zap.Error(err),
+		)
+		return err
+	}
+
+	return nil
 }

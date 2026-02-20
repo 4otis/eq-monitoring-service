@@ -14,8 +14,8 @@ type EquipmentRecord struct {
 	UnitGUID  string
 	MsgID     string
 	Text      string
-	Class     string
 	Context   string
+	Class     string
 	Level     int
 	Area      string
 	Addr      string

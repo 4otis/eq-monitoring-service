@@ -9,9 +9,16 @@ import (
 )
 
 type Config struct {
-	HTTPPort string
-	DBURL    string
-	LogLevel string
+	HTTPPort             string
+	DBURL                string
+	ScannersWorkerCnt    string
+	ScannersBufferSize   string
+	ProcessorsWorkerCnt  string
+	ProcessorsBufferSize string
+	UpdateTimeoutMin     string
+	InputDir             string
+	OutputDir            string
+	LogLevel             string
 }
 
 func Load() *Config {
@@ -22,9 +29,16 @@ func Load() *Config {
 	}
 
 	return &Config{
-		HTTPPort: getEnv("HTTP_PORT", "8080"),
-		DBURL:    getDBURL(),
-		LogLevel: getEnv("LOG_LEVEL", "info"),
+		HTTPPort:             getEnv("HTTP_PORT", "8080"),
+		DBURL:                getDBURL(),
+		ScannersWorkerCnt:    getEnv("SCANNERS_WORKER_CNT", "1"),
+		ScannersBufferSize:   getEnv("SCANNERS_BUFFER_SIZE", "1000"),
+		ProcessorsWorkerCnt:  getEnv("PROCESSORS_WORKER_CNT", "5"),
+		ProcessorsBufferSize: getEnv("PROCESSORS_BUFFER_SIZE", "1000"),
+		UpdateTimeoutMin:     getEnv("UPDATE_TIMEOUT_MIN", "5"),
+		InputDir:             getEnv("INPUT_DIR", "/data/input/"),
+		OutputDir:            getEnv("OUTPUT_DIR", "/data/output/"),
+		LogLevel:             getEnv("LOG_LEVEL", "info"),
 	}
 }
 

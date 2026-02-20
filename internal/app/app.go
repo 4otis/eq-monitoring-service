@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
-	"encoding/json"
+	"fmt"
 	"net/http"
+	"strconv"
+	"sync"
 	"time"
 
 	"github.com/4otis/eq-parsing-service/config"
@@ -21,11 +23,19 @@ import (
 )
 
 type App struct {
-	config     *config.Config
-	logger     *zap.Logger
-	httpServer *http.Server
-	dbPool     *pgxpool.Pool
-	// storageWorker *storageWorker
+	config               *config.Config
+	logger               *zap.Logger
+	httpServer           *http.Server
+	dbPool               *pgxpool.Pool
+	scannersWorkerPool   *cases.WorkerPool
+	processorsWorkerPool *cases.WorkerPool
+	scannersInputCh      chan cases.Task
+	cancelScan           context.CancelFunc
+	scanWG               sync.WaitGroup
+
+	equipmentUseCase cases.EquipmentUseCase
+	storageUseCase   cases.StorageUseCase
+	reportUseCase    cases.ReportUseCase
 }
 
 func New(cfg *config.Config) (*App, error) {
@@ -47,7 +57,7 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, err
 	}
 
-	if err := app.initStorageWorker(); err != nil {
+	if err := app.initWorkerPools(); err != nil {
 		return nil, err
 	}
 
@@ -71,17 +81,33 @@ func (a *App) initDB() error {
 	return nil
 }
 
-func (a *App) initStorageWorker() error {
-	// webhookRepo := postgres.NewWebhookRepo(a.dbPool)
+func (a *App) initWorkerPools() error {
+	sWC, err := strconv.Atoi(a.config.ScannersWorkerCnt)
+	if err != nil {
+		return fmt.Errorf("failed to Atoi scanners worker cnt: %w", err)
+	}
 
-	// a.webhookWorker = worker.NewWebhookWorker(
-	// 	a.logger,
-	// 	webhookRepo,
-	// 	a.redisClient,
-	// 	a.config.WebhookURL,
-	// 	a.config.MaxRetries,
-	// 	a.config.RetryDelaySeconds,
-	// )
+	sBuf, err := strconv.Atoi(a.config.ScannersBufferSize)
+	if err != nil {
+		return fmt.Errorf("failed to Atoi scanners buffer size: %w", err)
+	}
+
+	pWC, err := strconv.Atoi(a.config.ProcessorsWorkerCnt)
+	if err != nil {
+		return fmt.Errorf("failed to Atoi processors worker cnt: %w", err)
+	}
+
+	pBuf, err := strconv.Atoi(a.config.ProcessorsBufferSize)
+	if err != nil {
+		return fmt.Errorf("failed to Atoi processors buffer size: %w", err)
+	}
+
+	a.scannersInputCh = make(chan cases.Task, sBuf)
+	pInputCh := make(chan cases.Task, pBuf) // equals sOutputCh
+	pOutputCh := make(chan cases.Task, pBuf)
+
+	a.scannersWorkerPool = cases.NewWorkerPool("scanners pool", sWC, a.scannersInputCh, pInputCh, a.logger)
+	a.processorsWorkerPool = cases.NewWorkerPool("processors pool", pWC, pInputCh, pOutputCh, a.logger)
 
 	return nil
 }
@@ -89,15 +115,28 @@ func (a *App) initStorageWorker() error {
 func (a *App) initUseCasesAndHandlers() error {
 	equipmentRepo := postgres.NewEquipmentRepo(a.dbPool)
 
-	equimpentUseCase := cases.NewEquipmentUseCase(
+	a.equipmentUseCase = cases.NewEquipmentUseCase(
 		equipmentRepo,
 		a.logger,
+	)
+
+	fileRepo := postgres.NewFileRepo(a.dbPool)
+
+	a.storageUseCase = cases.NewStorageUseCase(
+		fileRepo,
+		a.logger,
+	)
+
+	a.reportUseCase = cases.NewReportUseCase(
+		equipmentRepo,
+		a.logger,
+		a.config.OutputDir,
 	)
 
 	httpEquipmentHandler := httphandler.NewEquipmentHandler(
 		a.logger,
 		a.dbPool,
-		equimpentUseCase,
+		a.equipmentUseCase,
 	)
 
 	r := chi.NewRouter()
@@ -116,23 +155,28 @@ func (a *App) initUseCasesAndHandlers() error {
 	return nil
 }
 
-func (a *App) respondWithError(w http.ResponseWriter, code int, message string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-
-	errorResponse := map[string]interface{}{
-		"error":   http.StatusText(code),
-		"message": message,
-	}
-
-	if err := json.NewEncoder(w).Encode(errorResponse); err != nil {
-		a.logger.Error("failed to encode error response", zap.Error(err))
-	}
-}
-
 func (a *App) Run() error {
-	// ctx := context.Background()
-	// a.webhookWorker.Start(ctx)
+	ctx := context.Background()
+
+	a.scannersWorkerPool.Start(ctx)
+	a.processorsWorkerPool.Start(ctx)
+
+	ctx, a.cancelScan = context.WithCancel(context.Background())
+	a.scanWG.Add(1)
+	go func() {
+		defer a.scanWG.Done()
+		err := cases.ScanTSVDirWithTicker(ctx,
+			a.scannersInputCh,
+			a.config.InputDir,
+			a.storageUseCase,
+			a.equipmentUseCase,
+			a.reportUseCase,
+		)
+
+		if err != nil {
+			a.logger.Fatal("scan TSV directory error", zap.Error(err))
+		}
+	}()
 
 	go func() {
 		a.logger.Info("Starting HTTP server",
@@ -150,6 +194,9 @@ func (a *App) Run() error {
 func (a *App) Stop() {
 	a.logger.Info("Shutting down servers...")
 
+	a.cancelScan()
+	a.scanWG.Wait()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -157,9 +204,13 @@ func (a *App) Stop() {
 		a.logger.Error("HTTP server shutdown error", zap.Error(err))
 	}
 
-	// if a.webhookWorker != nil {
-	// 	a.webhookWorker.Stop()
-	// }
+	if a.scannersWorkerPool != nil {
+		a.scannersWorkerPool.Stop()
+	}
+
+	if a.processorsWorkerPool != nil {
+		a.processorsWorkerPool.Stop()
+	}
 
 	if a.dbPool != nil {
 		a.dbPool.Close()
