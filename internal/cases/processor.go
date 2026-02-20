@@ -3,6 +3,7 @@ package cases
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/4otis/eq-parsing-service/internal/entity"
 )
@@ -24,7 +25,7 @@ func (t *TaskProcessor) Process(ctx context.Context) (Task, error) {
 	equipments, err := t.StorageUseCase.ParseTSV(ctx, t.FilePath)
 	if err != nil {
 		_ = t.StorageUseCase.MarkFailed(ctx, t.FilePath, t.Hash, err.Error())
-		_ = t.ReportUseCase.CompilePDFWithErr(ctx, t.FilePath, err.Error())
+		err := fmt.Errorf("%w", t.ReportUseCase.CompilePDFWithErr(ctx, extractFilename(t.FilePath), err.Error()))
 		return nil, fmt.Errorf("failed to parse TSV: %w", err)
 	}
 
@@ -34,7 +35,7 @@ func (t *TaskProcessor) Process(ctx context.Context) (Task, error) {
 	}
 	if err = t.EquipmentUseCase.CreateOrUpdateCollection(ctx, eq); err != nil {
 		_ = t.StorageUseCase.MarkFailed(ctx, t.FilePath, t.Hash, err.Error())
-		_ = t.ReportUseCase.CompilePDFWithErr(ctx, t.FilePath, err.Error())
+		err := fmt.Errorf("%w", t.ReportUseCase.CompilePDFWithErr(ctx, extractFilename(t.FilePath), err.Error()))
 		return nil, fmt.Errorf("failed to write in DB: %w", err)
 	}
 
@@ -56,4 +57,12 @@ func (t *TaskProcessor) Process(ctx context.Context) (Task, error) {
 	}
 
 	return nil, nil
+}
+
+func extractFilename(path string) string {
+	if !strings.HasPrefix(path, "data/input/") {
+		return ""
+	}
+	withoutPrefix := strings.TrimPrefix(path, "data/input/")
+	return strings.TrimSuffix(withoutPrefix, ".tsv")
 }
